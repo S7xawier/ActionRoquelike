@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {dealerDecision} = require('../dealer');
+const hand = (ranks, bet=10) => ({cards:ranks.map(rank=>({rank})), bet});
+const shoe = Array.from({length:1},()=>['2','3','4','5','6','7','8','9','10','J','Q','K','A'].flatMap(rank=>Array.from({length:4},()=>({rank})))).flat();
+const dealer = hand(['10','9']).cards;
+assert.equal(dealerDecision(dealer,[hand(['10','10'])],shoe).hit,true,'19 против 20: добор');
+assert.equal(dealerDecision(dealer,[hand(['10','8'])],shoe).hit,false,'19 против 18: остановка');
+assert.equal(dealerDecision(dealer,[hand(['10','10'],100),hand(['10','8'],1)],shoe).hit,true,'крупная ставка против 20');
+assert.equal(dealerDecision(dealer,[hand(['10','10'],1),hand(['10','8'],100)],shoe).hit,false,'крупная ставка против 18');
+assert.equal(dealerDecision(hand(['10','A']).cards,[hand(['10','10'])],shoe).hit,false,'21: остановка');
+assert.equal(dealerDecision(dealer,[hand(['10','10'])],[]).hit,false,'пустой башмак');
+console.log('Логика дилера: тесты пройдены');
