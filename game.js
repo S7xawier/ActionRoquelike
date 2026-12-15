@@ -1,19 +1,32 @@
 'use strict';
 const suits=['♠','♥','♣','♦'], ranks=['2','3','4','5','6','7','8','9','10','J','Q','K','A'], $=id=>document.getElementById(id);
-let deck=[], discard=[], hands=[], dealer=[], bankroll=100, chip=10, phase='bet', active=0, sound=true, unlocked=1, dealerFingers=0, playerFingers=0, matchOver=false;
+let deck=[], discard=[], hands=[], dealer=[], bankroll=100, chip=10, phase='bet', active=0, sound=true, dealerFingers=0, playerFingers=0, matchOver=false;
 let opponent=null, defeated=[], rerolls=0, offers=[], replacementUsed=false, inventory={bandage:0,replace:0,magnifier:0}, selectedItem=null, previewVisible=false;
 const opponents=[{id:'beggar',name:'ПОПРОШАЙКА',image:'beggar'},{id:'bare',name:'НЕЗНАКОМЕЦ',image:'bare-hand'},{id:'magician',name:'ФОКУСНИК',image:'magician'},{id:'sharper',name:'ШУЛЕР',image:'sharper'}];
+function opponentSprite(person){const art={beggar:'beggar',bare:'dealer',magician:'magician',sharper:'sharper'};return `assets/paint/${art[person.id]}.png?v=38`;}
+function encounterSprite(person){return `assets/paint/intro-${person.id}.png?v=38`;}
 const sounds={card:'assets/sounds/card_deal_1.ogg',chip:'assets/sounds/chip_place_1.ogg',win:'assets/sounds/chips_win.ogg',loss:'assets/sounds/round_lose.ogg',draw:'assets/sounds/push.ogg',break:'assets/sounds/bust.ogg'};
 function play(type){if(!sound)return;const clip=new Audio(sounds[type]);clip.volume=.55;clip.play().catch(()=>{});}
 const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
+function cardCountLabel(count){
+  const lastTwo=count%100,last=count%10;
+  const word=lastTwo>=11&&lastTwo<=14?'карт':last===1?'карта':last>=2&&last<=4?'карты':'карт';
+  return `${count} ${word}`;
+}
 let lastDraw = null;
 function shuffle(d){for(let i=d.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]];}return d;}
 function freshDeck(){return shuffle(suits.flatMap(suit=>ranks.map(rank=>({suit,rank}))));}
 function ensureCards(){if(!deck.length&&discard.length){deck=shuffle(discard);discard=[];clearPeek();$('deck-count').textContent=deck.length;$('discard-count').textContent=discard.length;}return deck.length>0;}
 function score(hand){let sum=0,aces=0;for(const c of hand){if(c.rank==='A'){sum+=11;aces++;}else sum+=['J','Q','K'].includes(c.rank)?10:Number(c.rank);}while(sum>21&&aces){sum-=10;aces--;}return sum;}
 function natural(cards){return cards.length===2&&score(cards)===21;}
-function cardElement(c,hidden=false){const el=document.createElement('div');el.className='card'+(hidden?' back':'')+(!hidden&&['♥','♦'].includes(c.suit)?' red':'');if(hidden){el.innerHTML='<div class="pattern">✦</div>';el.setAttribute('aria-label','Закрытая карта');}else{el.innerHTML=`<span class="corner">${c.rank}</span><span class="suit">${c.suit}</span><span class="corner reverse">${c.rank}</span>`;el.setAttribute('aria-label',`${c.rank} ${c.suit}`);}if(c===lastDraw)el.classList.add('arriving');return el;}
+function cardElement(c,hidden=false){
+  const el=document.createElement('div');el.className='card'+(hidden?' back':'')+(!hidden&&['♥','♦'].includes(c.suit)?' red':'');
+  if(hidden){el.setAttribute('aria-label','Закрытая карта');}
+  else{el.innerHTML=cardFaceMarkup(c.rank,c.suit);el.setAttribute('aria-label',`${c.rank} ${c.suit}`);}
+  if(c===lastDraw)el.classList.add('arriving');return el;
+}
 function syncCards(container, cards, hideSecond=false){
+  container.classList.toggle('crowded',cards.length>4);
   while(container.children.length>cards.length) container.lastElementChild.remove();
   cards.forEach((card,i)=>{
     const hidden=hideSecond && i===1;
@@ -40,11 +53,10 @@ function newBets(){
   clearPeek();collectCards();
   if(!deck.length&&!discard.length) deck=freshDeck();
   else if(deck.length<13){deck=shuffle([...deck,...discard]);discard=[];}
-  hands=Array.from({length:4},()=>({bet:0,chips:[],cards:[],result:''}));
+  hands=[{bet:0,chips:[],cards:[],result:''}];
   phase='bet';active=0;replacementUsed=false;lastDraw=null;setupSpots();render();
 }
-const unlockCosts=[0,25,50,100];
-function bet(index){if(phase!=='bet')return;if(index>=unlocked){if(index===unlocked&&bankroll>=unlockCosts[index]){bankroll-=unlockCosts[index];unlocked++;play('chip');render();}return;}if(bankroll<chip)return;hands[index].bet+=chip;hands[index].chips.push(chip);bankroll-=chip;play('chip');render();}
+function bet(index){if(phase!=='bet'||!hands[index]||bankroll<chip)return;hands[index].bet+=chip;hands[index].chips.push(chip);bankroll-=chip;play('chip');render();}
 async function settle(){
   phase='settling'; render(); await wait(350);
   const d=score(dealer), dealerBlackjack=natural(dealer);
@@ -113,7 +125,7 @@ async function drawForDealer(){
       await wait(700);
       const old=$('dealer-hand').lastElementChild;
       // The old card leaves the hand visibly before it is added to the discard.
-      old.style.visibility='hidden';play('card');await flyCard(card,old,$('discard'));
+      old.style.visibility='hidden';play('card');await flyCard(card,old,$('discard-target'));
       dealer.pop();discard.push(card);render();
       await wait(350);
       card=deck.pop();await dealToDealer(card);
@@ -149,8 +161,10 @@ function render(){
   $('match-result').textContent=matchOver?(dealerFingers===5&&playerFingers===5?'=':dealerFingers===5?'✦':'×'):'';
   $('match-result').setAttribute('aria-label',matchOver?(dealerFingers===5&&playerFingers===5?'Ничья':dealerFingers===5?'Победа':'Поражение'):'');
   $('bank').textContent=`◈ ${Number(bankroll.toFixed(1))}`;
+  $('bank').setAttribute('aria-label',`Баланс: ${Number(bankroll.toFixed(1))} фишек`);
   $('deck-count').textContent=deck.length;
   $('discard-count').textContent=discard.length;
+  $('discard').setAttribute('aria-label',`Сброс: ${cardCountLabel(discard.length)}`);
 
   renderShop();
   const hideHole = phase==='playing'||phase==='dealing'||phase==='transition';
@@ -159,16 +173,15 @@ function render(){
   hands.forEach((h,i)=>{
     const spot=$('spots').children[i];
     spot.classList.toggle('active',(phase==='playing'||phase==='transition')&&i===active);
-    spot.classList.toggle('locked',i>=unlocked);
     syncCards(spot.children[0],h.cards);
     spot.children[1].textContent=h.cards.length?`${score(h.cards)}${h.result ? ' · '+h.result : ''}`:'';
     spot.children[1].setAttribute('aria-label',h.cards.length ? `${score(h.cards)}${h.result ? ', '+(h.result==='✦'?'победа':h.result==='−'?'поражение':'ничья') : ''}` : '');
     spot.children[1].className='score '+(h.result==='✦'?'won':h.result==='−'?'lost':h.result==='='?'draw':'');
     const area=spot.children[2], wager=area.children[0];
     wager.classList.toggle('has-chips',h.bet>0);
-    wager.replaceChildren(...(i>=unlocked ? [document.createTextNode('✦')] : h.bet ? h.chips.slice(-4).map(value=>{const stackChip=document.createElement('span');stackChip.className=`stack-chip chip-${value}`;return stackChip;}) : [document.createTextNode('+')]));
-    area.children[1].textContent=i>=unlocked ? `◈ ${unlockCosts[i]}` : h.bet ? `◈ ${Number(h.bet.toFixed(1))}` : '';
-    wager.setAttribute('aria-label',i>=unlocked ? `Открыть спот ${i+1} за ${unlockCosts[i]}` : `Спот ${i+1}, ставка ${h.bet}`);wager.disabled=phase!=='bet'||(i>=unlocked&&(i!==unlocked||bankroll<unlockCosts[i]));
+    wager.replaceChildren(...(h.bet ? h.chips.slice(-4).map(value=>{const stackChip=document.createElement('span');stackChip.className=`stack-chip chip-${value}`;return stackChip;}) : [document.createTextNode('+')]));
+    area.children[1].textContent=h.bet ? `◈ ${Number(h.bet.toFixed(1))}` : '';
+    wager.setAttribute('aria-label',`Спот для ставки, ставка ${h.bet}`);wager.title=wager.getAttribute('aria-label');wager.disabled=phase!=='bet';
   });
   lastDraw=null;
   $('selected-chip').textContent=chip;
@@ -176,8 +189,10 @@ function render(){
   $('selected-chip').setAttribute('aria-label',`Выбран номинал ${chip}`);
   document.querySelectorAll('#chip-options .chip').forEach(button=>button.classList.toggle('selected',Number(button.dataset.value)===chip));
   renderInventory();
-  $('chips').hidden=phase!=='bet';$('clear').hidden=phase!=='bet';$('deal').hidden=phase!=='bet'&&phase!=='result';const dealLabel=phase==='result'?(matchOver&&!(dealerFingers===5&&playerFingers<5)?'Новая игра':'Дальше'):(bankroll<1&&!hands.some(h=>h.bet)?'Новая игра':'Раздать');$('deal').textContent=phase==='result'?'➜':'▶';$('deal').setAttribute('aria-label',dealLabel);$('deal').title=dealLabel;$('deal').disabled=phase==='bet'&&!hands.some(h=>h.bet)&&bankroll>=1;
+  $('chips').hidden=phase!=='bet';$('clear').hidden=phase!=='bet';$('deal').hidden=phase!=='bet'&&phase!=='result';const dealLabel=phase==='result'?(matchOver&&!(dealerFingers===5&&playerFingers<5)?'Новая игра':'Дальше'):(bankroll<1&&!hands.some(h=>h.bet)?'Новая игра':'Раздать');$('deal-label').textContent=dealLabel.toUpperCase();$('deal').setAttribute('aria-label',dealLabel);$('deal').title=dealLabel;$('deal').disabled=phase==='bet'&&!hands.some(h=>h.bet)&&bankroll>=1;
   $('hit').hidden=phase!=='playing';$('hit').disabled=phase==='playing'&&!deck.length&&!discard.length;$('stand').hidden=phase!=='playing';
+  const hints={bet:hands.some(h=>h.bet)?'СТАВКИ СДЕЛАНЫ':bankroll<1?'ФИШКИ ЗАКОНЧИЛИСЬ':'ВЫБЕРИ ФИШКУ И СДЕЛАЙ СТАВКУ',dealing:'ДИЛЕР РАЗДАЁТ КАРТЫ',playing:'ЕЩЁ КАРТУ ИЛИ ХВАТИТ?',transition:'КАРТЫ НА СТОЛЕ',dealer:'ХОД ДИЛЕРА',settling:'ПОДВОДИМ ИТОГИ',result:matchOver?'МАТЧ ЗАВЕРШЁН':'РАЗДАЧА ЗАВЕРШЕНА'};
+  $('phase-hint').textContent=hints[phase]||'';
 }
 function renderGlove(id,broken){
   const glove=$(id), previous=Number(glove.dataset.broken);
@@ -185,9 +200,12 @@ function renderGlove(id,broken){
   if(glove.dataset.version===version)return;
   glove.dataset.version=version;glove.dataset.broken=broken;
   glove.setAttribute('aria-label',`${id==='dealer-glove'?'Дилер':'Игрок'}: сломано пальцев ${broken} из 5`);
-  const image=document.createElement('img');image.src=id==='dealer-glove'&&opponent ? `assets/opponents/${opponent.image}.png` : `assets/hands/hand-${broken}.png?v=18`;image.alt='';
-  glove.replaceChildren(image);
-  if(id==='dealer-glove'&&opponent){const indicator=document.createElement('span');indicator.className='finger-count';indicator.textContent=`${broken}/5`;glove.append(indicator);}
+  const image=document.createElement('img');image.src=id==='dealer-glove'&&opponent?opponentSprite(opponent):`assets/paint/${id==='dealer-glove'?'dealer.png?v=31':'player.png?v=32'}`;image.alt='';
+  const mirror=image.cloneNode();glove.replaceChildren(image,mirror);
+  if(id==='dealer-glove'&&opponent){
+    const indicator=document.createElement('span');indicator.className='opponent-name';
+    indicator.textContent=opponent.name;glove.append(indicator);
+  }
   if(broken>previous && Number.isFinite(previous)){
     glove.classList.remove('injured');void glove.offsetWidth;glove.classList.add('injured');
   }
@@ -206,7 +224,7 @@ function renderShop(){
     const button=document.createElement('button');button.className='shop-item';
     button.disabled=!allowed||item.sold||bankroll<item.price;
     const images={bandage:'heal',replace:'replace',magnifier:'magnifier'};
-    button.innerHTML=`<img src="assets/items/${images[item.id]}.png" alt=""><span>${item.sold?'✓':`◈ ${item.price}`}</span>`;
+    button.innerHTML=`<img src="assets/items/${images[item.id]}.png" alt=""><span class="item-copy"><strong>${item.name}</strong><small>${item.description}</small></span><span class="item-price">${item.sold?'ПРОДАНО':`◈ ${item.price}`}</span>`;
     button.title=`${item.name}: ${item.description}`;button.setAttribute('aria-label',`${item.name}: ${item.description}, ${item.price} фишек`);
     button.addEventListener('click',()=>{
       if(button.disabled)return;bankroll-=item.price;item.sold=true;
@@ -214,32 +232,46 @@ function renderShop(){
       play('chip');render();
     });return button;
   }));
-  $('shop-reroll').textContent=`↻  ◈ ${rerollBase()+rerolls*2}`;
+  $('shop-reroll').textContent=`ОБНОВИТЬ  ·  ◈ ${rerollBase()+rerolls*2}`;
   $('shop-reroll').disabled=bankroll<rerollBase()+rerolls*2;
 }
 $('shop-reroll').addEventListener('click',()=>{const cost=rerollBase()+rerolls*2;if(bankroll<cost)return;bankroll-=cost;rerolls++;makeOffers();play('chip');render();});
 function resetRun(){
-  deck=[];discard=[];hands=[];dealer=[];bankroll=100;unlocked=1;playerFingers=0;dealerFingers=0;
+  deck=[];discard=[];hands=[];dealer=[];bankroll=100;playerFingers=0;dealerFingers=0;
   matchOver=false;opponent=null;defeated=[];rerolls=0;inventory={bandage:0,replace:0,magnifier:0};selectedItem=null;clearPeek();makeOffers();newBets();
 }
-function openOpponentPicker(){
-  const available=opponents.filter(o=>!defeated.includes(o.id));if(!available.length)return;
-  const picker=$('opponent-picker'),spin=$('spin'),track=$('roulette-track');
-  track.style.transition='none';track.style.transform='translateX(0)';track.replaceChildren();
-  for(let i=0;i<7;i++){const item=available[i%available.length],tile=document.createElement('div');tile.className='roulette-tile';tile.innerHTML=`<img src="assets/opponents/${item.image}.png" alt="">`;track.append(tile);}
-  spin.disabled=false;spin.hidden=false;picker.showModal();
+let encounterSequence=0, pendingOpponent=null;
+function finishEncounter(sequence){
+  if(sequence!==encounterSequence||!pendingOpponent)return;
+  const chosen=pendingOpponent;pendingOpponent=null;encounterSequence++;
+  opponent=chosen;
+  const picker=$('opponent-picker');if(picker.open)picker.close();
+  $('dealer-glove').dataset.version='';render();
 }
-$('opponent-picker').addEventListener('cancel',event=>event.preventDefault());
-$('spin').addEventListener('click',async()=>{
+async function openOpponentPicker(){
+  const picker=$('opponent-picker');if(picker.open)return;
   const available=opponents.filter(o=>!defeated.includes(o.id));if(!available.length)return;
-  $('spin').disabled=true;const chosen=available[Math.random()*available.length|0],target=29,track=$('roulette-track');
-  const tiles=Array.from({length:34},(_,i)=>{const item=i===target?chosen:available[Math.random()*available.length|0];const tile=document.createElement('div');tile.className='roulette-tile';tile.innerHTML=`<img src="assets/opponents/${item.image}.png" alt="">`;return tile;});
-  track.style.transition='none';track.style.transform='translateX(0)';track.replaceChildren(...tiles);
-  void track.offsetWidth;track.style.transition='transform 3s cubic-bezier(.12,.7,.14,1)';
-  track.style.transform=`translateX(calc(50% - ${target*118+55}px))`;
-  play('card');await wait(3200);opponent=chosen;$('opponent-picker').close();$('dealer-glove').dataset.version='';render();
-});
-$('shop-toggle').addEventListener('click',()=>{const open=$('shop').classList.toggle('open');$('shop-toggle').setAttribute('aria-expanded',String(open));});
+  const sequence=++encounterSequence;
+  pendingOpponent=available[Math.random()*available.length|0];
+  const chosen=pendingOpponent;
+  picker.dataset.state='mystery';
+  $('encounter-heading').textContent='КТО ЭТО?';$('encounter-name').textContent='';
+  $('encounter-announcement').textContent='Появляется силуэт соперника.';
+  $('encounter-opponent').src=encounterSprite(chosen);
+  picker.showModal();
+  const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  await wait(reduceMotion?450:1600);
+  if(sequence!==encounterSequence)return;
+  picker.dataset.state='revealed';
+  $('encounter-heading').textContent='НОВАЯ ВСТРЕЧА';
+  $('encounter-name').textContent=chosen.name;
+  $('encounter-announcement').textContent=`Твой соперник: ${chosen.name}.`;
+  await wait(reduceMotion?900:1900);
+  finishEncounter(sequence);
+}
+$('opponent-picker').addEventListener('cancel',event=>{event.preventDefault();finishEncounter(encounterSequence);});
+$('encounter-skip').addEventListener('click',()=>finishEncounter(encounterSequence));
+$('shop-toggle').addEventListener('click',()=>{const open=$('shop').classList.toggle('open');$('shop-toggle').setAttribute('aria-expanded',String(open));$('shop-toggle').setAttribute('aria-label',open?'Закрыть магазин':'Открыть магазин');});
 const chipOptions=$('chip-options');
 [1,5,10,25].forEach(value=>{const button=document.createElement('button');button.className=`chip chip-${value}`;button.textContent=value;button.dataset.value=value;button.setAttribute('aria-label',`Номинал ${value}`);button.addEventListener('click',()=>{chip=value;play('chip');button.blur();$('chips').classList.remove('open');$('selected-chip').setAttribute('aria-expanded','false');render();});chipOptions.append(button);});
 $('selected-chip').addEventListener('click',()=>{const open=$('chips').classList.toggle('open');$('selected-chip').setAttribute('aria-expanded',String(open));});
@@ -287,7 +319,9 @@ document.addEventListener('pointerdown',event=>{if(!$('inventory').contains(even
 $('stand').addEventListener('click',()=>{if(phase==='playing'){play('chip');advance();}});
 $('sound').addEventListener('click',()=>{sound=!sound;$('sound').textContent=sound?'♪':'♩';$('sound').setAttribute('aria-label',sound?'Выключить звук':'Включить звук');$('menu-sound').textContent=sound?'♪':'♩';$('menu-sound').setAttribute('aria-label',sound?'Выключить звук':'Включить звук');if(sound)play('chip');});
 function openCards(cards,title){
-  $('deck-title').textContent=title==='КОЛОДА'?'▣':'♧';$('deck-view').setAttribute('aria-label',title);$('deck-summary').textContent=`${cards.length} / 52`;
+  $('deck-title').textContent=title;$('deck-view').setAttribute('aria-label',title);$('deck-summary').textContent=cardCountLabel(cards.length);
+  $('show-deck').setAttribute('aria-pressed',String(title==='КОЛОДА'));
+  $('discard').setAttribute('aria-pressed',String(title==='СБРОС'));
   const entries=suits.flatMap(suit=>ranks.map(rank=>{
     const count=cards.filter(card=>card.suit===suit&&card.rank===rank).length;
     const item=document.createElement('div');item.className='deck-entry'+(count===0?' exhausted':'');
@@ -296,15 +330,16 @@ function openCards(cards,title){
     const quantity=document.createElement('span');quantity.className='deck-quantity';quantity.textContent=`×${count}`;
     item.append(face,quantity);return item;
   }));
-  $('deck-cards').replaceChildren(...entries);$('deck-view').showModal();
+  $('deck-cards').replaceChildren(...entries);if(!$('deck-view').open)$('deck-view').showModal();
 }
 $('deck').addEventListener('click',()=>openCards(deck,'КОЛОДА'));
+$('show-deck').addEventListener('click',()=>openCards(deck,'КОЛОДА'));
 $('discard').addEventListener('click',()=>openCards(discard,'СБРОС'));
 $('close-deck').addEventListener('click',()=>$('deck-view').close());$('deck-view').addEventListener('click',e=>{if(e.target===$('deck-view'))$('deck-view').close();});
 makeOffers();newBets();
 $('menu-play').addEventListener('click',()=>{
   $('menu').hidden=true;document.querySelector('.game').hidden=false;$('shop').hidden=false;
-  $('menu-play').setAttribute('aria-label','Продолжить');$('menu-play').title='Продолжить';if(!opponent)openOpponentPicker();
+  $('menu-play-label').textContent='ПРОДОЛЖИТЬ';$('menu-play').setAttribute('aria-label','Продолжить');$('menu-play').title='Продолжить';if(!opponent)openOpponentPicker();
 });
 $('menu-back').addEventListener('click',()=>{
   document.querySelector('.game').hidden=true;$('menu').hidden=false;$('shop').hidden=true;

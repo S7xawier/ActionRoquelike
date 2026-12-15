@@ -1,2 +1,85 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>21</title><link rel="stylesheet" href="style.css?v=25"></head><body><aside id="shop" class="shop" hidden><button id="shop-toggle" aria-label="Открыть магазин" aria-expanded="false">♧</button><div class="shop-content"><div id="shop-items"></div><button id="shop-reroll"></button></div></aside><section id="menu" class="menu" aria-label="Главное меню">
-<div class="menu-content"><div class="menu-cards" aria-hidden="true"><div>♠<span>A</span></div><div>♥<span>J</span></div><div>♣<span>A</span></div></div><div class="menu-actions"><button id="menu-play" aria-label="Играть" title="Играть">▶</button><button id="menu-sound" aria-label="Выключить звук">♪</button></div></div></section><main class="game" hidden><section class="table"><div class="table-inner"><div class="top"><button id="menu-back" aria-label="Главное меню">☰</button><span id="bank" aria-label="Баланс"></span><button id="sound" aria-label="Выключить звук">♪</button></div><div id="match-result" class="match-result" aria-live="polite"></div><span id="opponent-action" class="sr-only" aria-live="polite"></span><div id="dealer-glove" class="glove dealer-glove" aria-label="Рука дилера"></div><div id="player-glove" class="glove player-glove" aria-label="Ваша рука"></div><div class="dealer"><div id="dealer-score" class="score"></div><div id="dealer-hand" class="hand"></div></div><button class="deck" id="deck" aria-label="Оставшиеся карты"><span>✦</span><small id="deck-count"></small></button><div id="next-card-preview" class="next-card-preview" hidden></div><button class="discard" id="discard" aria-label="Посмотреть сброс"><span>♧</span><small id="discard-count"></small></button><div id="spots" class="spots"></div></div></section><footer><div id="chips" class="chips"><button id="selected-chip" class="chip" aria-label="Выбрать номинал" aria-expanded="false"></button><div id="chip-options" class="chip-options" aria-label="Номиналы фишек"></div></div><div id="inventory" class="inventory"><button id="inventory-selected" class="inventory-selected" aria-label="Инвентарь" aria-expanded="false" title="Инвентарь"><span id="inventory-active"></span><small id="inventory-count"></small></button><div id="inventory-options" class="inventory-options" aria-label="Предметы"></div></div><div class="controls"><button id="deal" aria-label="Раздать" title="Раздать">▶</button><button id="hit" hidden aria-label="Ещё карту" title="Ещё карту">＋</button><button id="stand" hidden aria-label="Хватит" title="Хватит">■</button><button id="clear" aria-label="Убрать ставки" title="Убрать ставки">↶</button></div></footer></main><dialog id="deck-view" aria-label="Карты в колоде"><button id="close-deck" aria-label="Закрыть">×</button><div class="deck-heading"><span id="deck-title" aria-hidden="true">▣</span><span id="deck-summary"></span></div><div id="deck-cards"></div></dialog><dialog id="opponent-picker" aria-label="Выбор соперника"><div class="roulette-marker">▼</div><div class="roulette-window"><div id="roulette-track"></div></div><button id="spin" aria-label="Выбрать соперника" title="Выбрать соперника">▶</button></dialog><script src="dealer.js?v=25"></script><script src="game.js?v=25"></script></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>21</title>
+  <link rel="stylesheet" href="style.css?v=48">
+</head>
+<body>
+  <aside id="shop" class="shop" hidden>
+    <button id="shop-toggle" aria-label="Открыть магазин" aria-expanded="false"><span aria-hidden="true">✦</span> ЛАВКА</button>
+    <div class="shop-content">
+      <div class="panel-kicker">ТОРГОВЕЦ · 01</div>
+      <h2>ЛАВКА</h2>
+      <p class="shop-intro">Мелочи, которые могут спасти твою руку.</p>
+      <div id="shop-items"></div>
+      <button id="shop-reroll"></button>
+    </div>
+  </aside>
+
+  <section id="menu" class="menu" aria-label="Главное меню">
+    <div class="menu-content">
+      <div class="menu-mark" aria-hidden="true">♠ &nbsp; 21 &nbsp; ♥</div>
+      <div class="menu-cards" aria-hidden="true"><div>♠<span>A</span></div><div>♥<span>J</span></div><div>♣<span>A</span></div></div>
+      <div class="menu-actions"><button id="menu-play" aria-label="Играть" title="Играть"><span id="menu-play-label">ИГРАТЬ</span> <span aria-hidden="true">›</span></button><button id="menu-sound" aria-label="Выключить звук">♪</button></div>
+    </div>
+  </section>
+
+  <main class="game" hidden>
+    <section class="table" aria-label="Игровой стол">
+      <div class="table-inner">
+        <div class="top">
+          <div class="top-left"><button id="menu-back" aria-label="Главное меню" title="Главное меню">☰</button></div>
+          <button id="sound" aria-label="Выключить звук" title="Звук">♪</button>
+        </div>
+        <div id="match-result" class="match-result" aria-live="polite"></div>
+        <span id="opponent-action" class="opponent-action" aria-live="polite"></span>
+        <div id="dealer-glove" class="glove dealer-glove" role="img" aria-label="Рука дилера"></div>
+        <div id="player-glove" class="glove player-glove" role="img" aria-label="Ваша рука"></div>
+        <div class="dealer"><div id="dealer-score" class="score"></div><div id="dealer-hand" class="hand"></div></div>
+        <button class="deck" id="deck" aria-label="Посмотреть колоду и сброс" title="Колода и сброс"><span>✦</span><small id="deck-count"></small></button>
+        <div id="next-card-preview" class="next-card-preview" hidden></div>
+        <span id="discard-target" aria-hidden="true"></span>
+        <div id="spots" class="spots"></div>
+      </div>
+    </section>
+    <footer class="action-bar">
+      <div class="bar-inner">
+        <div class="bar-side bar-side-left"><div id="chips" class="chips"><span class="bar-label">ФИШКА</span><button id="selected-chip" class="chip" aria-label="Выбрать номинал" aria-expanded="false"></button><div id="chip-options" class="chip-options" aria-label="Номиналы фишек"></div></div><div class="balance"><span class="balance-label">ВАШ БАНК</span><span id="bank"></span></div></div>
+        <div class="action-center"><div id="phase-hint" class="phase-hint" aria-live="polite"></div><div class="controls">
+          <button id="deal" class="action-button primary" aria-label="Раздать" title="Раздать"><span class="button-icon" aria-hidden="true">▶</span><span id="deal-label">РАЗДАТЬ</span></button>
+          <button id="hit" class="action-button primary" hidden aria-label="Ещё карту" title="Ещё карту"><span class="button-icon" aria-hidden="true">+</span><span>ЕЩЁ КАРТУ</span></button>
+          <button id="stand" class="action-button secondary" hidden aria-label="Хватит" title="Хватит"><span class="button-icon" aria-hidden="true">■</span><span>ХВАТИТ</span></button>
+          <button id="clear" class="action-button secondary" aria-label="Убрать ставки" title="Убрать ставки"><span class="button-icon" aria-hidden="true">↶</span><span>УБРАТЬ</span></button>
+        </div></div>
+        <div class="bar-side bar-side-right"><div id="inventory" class="inventory"><span class="bar-label">ПРЕДМЕТЫ</span><button id="inventory-selected" class="inventory-selected" aria-label="Инвентарь" aria-expanded="false" title="Инвентарь"><span id="inventory-active"></span><small id="inventory-count"></small></button><div id="inventory-options" class="inventory-options" aria-label="Предметы"></div></div></div>
+      </div>
+    </footer>
+  </main>
+
+  <dialog id="deck-view" aria-label="Карты в колоде">
+    <button id="close-deck" aria-label="Закрыть">×</button>
+    <div class="deck-tabs" role="group" aria-label="Просмотр карт">
+      <button id="show-deck" type="button" aria-pressed="true">КОЛОДА</button>
+      <button id="discard" type="button" aria-pressed="false">СБРОС <small id="discard-count"></small></button>
+    </div>
+    <div class="deck-heading"><span id="deck-title"></span><span id="deck-summary"></span></div>
+    <div id="deck-cards"></div>
+  </dialog>
+  <dialog id="opponent-picker" aria-label="Встреча с соперником">
+    <div class="versus-scene">
+      <div id="encounter-heading" class="versus-heading">КТО ЭТО?</div>
+      <div class="versus-light" aria-hidden="true"></div>
+      <img class="versus-player" src="assets/paint/intro-player.png?v=39" alt="">
+      <img id="encounter-opponent" class="versus-opponent" alt="">
+      <span class="versus-player-name" aria-hidden="true">ТЫ</span>
+      <span class="versus-word" aria-hidden="true">ПРОТИВ</span>
+      <span id="encounter-name" class="versus-opponent-name" aria-hidden="true"></span>
+      <span id="encounter-announcement" class="sr-only" aria-live="polite"></span>
+      <button id="encounter-skip" type="button" aria-label="Пропустить заставку">ПРОПУСТИТЬ ›</button>
+    </div>
+  </dialog>
+  <script src="cards.js?v=30"></script><script src="dealer.js?v=25"></script><script src="game.js?v=48"></script>
+</body>
+</html>
